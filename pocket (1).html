@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Packet Loss Clicker — Pocket Edition</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #0b0f14; color: #e6edf3; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 14px 14px 28px; max-width: 560px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  h1 { font-size: 17px; margin: 2px 0 10px; letter-spacing: .4px; }
+  h1 .sub { color: #7d8590; font-size: 12px; font-weight: 400; }
+  .card { background: #11161d; border: 1px solid #26313d; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .currency { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 30px; font-weight: 700; color: #4ade80; line-height: 1.1; }
+  .currency small { font-size: 13px; color: #7d8590; font-weight: 400; }
+  .status { font-size: 14px; margin-top: 6px; min-height: 20px; color: #c9d4e0; }
+  .status.good { color: #4ade80; } .status.bad { color: #f87171; } .status.warn { color: #fbbf24; }
+  .ac-label { font-size: 13px; margin-top: 8px; color: #c9d4e0; }
+  .bar { height: 10px; background: #1c2530; border-radius: 6px; overflow: hidden; margin-top: 5px; border: 1px solid #26313d; }
+  .bar > div { height: 100%; width: 0%; background: #38bdf8; transition: width .2s; }
+  .bar > div.warn { background: #f59e0b; } .bar > div.danger { background: #ef4444; }
+  .targetrow { display: flex; gap: 8px; margin-top: 10px; }
+  .targetrow input { flex: 1; min-width: 0; background: #0d1218; border: 1px solid #2b3947; color: #e6edf3; border-radius: 10px; padding: 11px 12px; font-size: 15px; font-family: ui-monospace, monospace; }
+  button { font-family: inherit; cursor: pointer; border: 1px solid #2b3947; background: #1a232f; color: #e6edf3; border-radius: 12px; padding: 12px; font-size: 14px; touch-action: manipulation; }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .38; cursor: default; transform: none; }
+  #pingBtn { width: 100%; min-height: 92px; font-size: 21px; font-weight: 800; letter-spacing: .5px; background: linear-gradient(180deg, #2563eb, #1d4ed8); border-color: #3b82f6; color: #fff; box-shadow: 0 6px 22px rgba(37,99,235,.35); }
+  #pingBtn:active { background: linear-gradient(180deg, #1d4ed8, #1e40af); }
+  #pingBtn .inflight { display: block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 4px; }
+  .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; height: 168px; overflow-y: auto; background: #0d1218; border: 1px solid #26313d; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+  .log .loot { color: #4ade80; } .log .reply { color: #7dd3fc; } .log .block { color: #f87171; } .log .sys { color: #fbbf24; } .log .dim { color: #7d8590; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid button { text-align: left; font-size: 13px; line-height: 1.35; min-height: 62px; }
+  .grid button b { display: block; font-size: 14px; }
+  .grid button .cost { color: #fbbf24; font-family: ui-monospace, monospace; }
+  .wide { width: 100%; margin-top: 8px; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: #9fb0c1; margin-top: 8px; font-family: ui-monospace, monospace; }
+  .rowbtns { display: flex; gap: 8px; margin-top: 8px; }
+  .rowbtns button { flex: 1; font-size: 13px; padding: 10px; }
+  .note { font-size: 12px; color: #7d8590; margin-top: 10px; line-height: 1.5; }
+  .modebtns { display: flex; gap: 8px; margin-top: 10px; }
+  .modebtns button { flex: 1; padding: 11px 8px; font-size: 13.5px; }
+  .modebtns button.active { background: #14532d; border-color: #22c55e; color: #bbf7d0; font-weight: 700; }
+  .modenote { font-size: 12px; color: #9fb0c1; margin-top: 6px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<h1>Packet Loss Clicker <span class="sub">— Pocket Edition (Faraday Cage)</span></h1>
+
+<div class="card">
+  <div class="currency"><span id="currency">0</span> <small>packet loss</small></div>
+  <div class="status" id="status">Status: Ready to farm bad Wi-Fi</div>
+  <div class="ac-label" id="acLabel">Anti-Cheat Buffer (30s × CPS): 0 / 30 consecutive drops</div>
+  <div class="bar"><div id="acBar"></div></div>
+  <div class="targetrow">
+    <input id="targetInput" value="8.8.8.8" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Target website or IP">
+    <button id="setTargetBtn" type="button">Set Target</button>
+  </div>
+  <div class="modebtns">
+    <button id="modeSim" type="button">🎲 Simulated pings</button>
+    <button id="modeReal" type="button">📡 Real pings (DNS)</button>
+  </div>
+  <div class="modenote" id="modeNote"></div>
+  <div class="stats">
+    <span>Pings: <span id="stPings">0</span></span>
+    <span>Timeouts: <span id="stTimeouts">0</span></span>
+    <span>Replies: <span id="stReplies">0</span></span>
+    <span>Workers: <span id="stWorkers">0.00</span>/s</span>
+  </div>
+</div>
+
+<button id="pingBtn" type="button">SEND PING (8.8.8.8)<span class="inflight" id="inflight"></span></button>
+
+<div class="log" id="log"></div>
+
+<div class="card" style="margin-top:10px">
+  <div class="grid">
+    <button id="upTimeout" type="button"></button>
+    <button id="upRate" type="button"></button>
+    <button id="upWorker" type="button"></button>
+    <button id="upWorkerSpeed" type="button"></button>
+  </div>
+  <button id="easyBtn" class="wide" type="button">Switch to Easy Mode (500ms Start Timeout)</button>
+  <div class="rowbtns">
+    <button id="muteBtn" type="button">🔊 Sound on</button>
+    <button id="resetBtn" type="button">Reset save</button>
+  </div>
+  <div class="note">Pocket rules, same as the Java original: timeouts pay +1, replies pay nothing but reset your anti-cheat streak. Real mode sends actual DNS-over-HTTPS queries timed on your real connection (browsers can't send ICMP ping packets, so DNS is the real-network equivalent); Simulated mode rolls dice offline. Progress auto-saves.</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var DEFAULTS = {
+    currency: 0, timeoutMs: 3000, timeoutCost: 5,
+    maxPps: 2.0, rateCost: 8,
+    workers: 0, workerCost: 10, workerMult: 1.0, workerSpeedCost: 15,
+    drops: 0, locked: false, target: "8.8.8.8", easy: false,
+    totalPings: 0, totalTimeouts: 0, totalReplies: 0, bestStreak: 0, muted: false, mode: "real"
+  };
+  var WORKER_BASE_CPS = 0.25;
+  var LS_KEY = "plc-pocket-v1";
+  var bridge = (window.hatchWidget && typeof window.hatchWidget.getState === "function") ? window.hatchWidget : null;
+
+  function loadState() {
+    try {
+      if (bridge) { var b = bridge.getState(DEFAULTS); if (b && typeof b === "object") return Object.assign({}, DEFAULTS, b); }
+      var raw = localStorage.getItem(LS_KEY);
+      if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
+    } catch (e) {}
+    return Object.assign({}, DEFAULTS);
+  }
+  var S = loadState();
+  var saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        if (bridge) bridge.setState(S);
+        localStorage.setItem(LS_KEY, JSON.stringify(S));
+      } catch (e) {}
+    }, 150);
+  }
+  if (bridge && window.addEventListener) {
+    window.addEventListener("hatch-widget-state", function (ev) {
+      if (ev && ev.detail && ev.detail.state) { S = Object.assign({}, DEFAULTS, ev.detail.state); render(); }
+    });
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    currency: $("currency"), status: $("status"), acLabel: $("acLabel"), acBar: $("acBar"),
+    targetInput: $("targetInput"), pingBtn: $("pingBtn"), inflight: $("inflight"), log: $("log"),
+    upTimeout: $("upTimeout"), upRate: $("upRate"), upWorker: $("upWorker"), upWorkerSpeed: $("upWorkerSpeed"),
+    easyBtn: $("easyBtn"), muteBtn: $("muteBtn"), resetBtn: $("resetBtn"), modeSim: $("modeSim"), modeReal: $("modeReal"), modeNote: $("modeNote"),
+    stPings: $("stPings"), stTimeouts: $("stTimeouts"), stReplies: $("stReplies"), stWorkers: $("stWorkers")
+  };
+
+  var tokens = S.maxPps, lastRefill = Date.now(), recentClicks = [], workerAcc = 0, inFlight = 0;
+  var audioCtx = null;
+  function beep(freq, ms) {
+    if (S.muted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = freq; o.type = "sine";
+      g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + ms / 1000);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + ms / 1000);
+    } catch (e) {}
+  }
+  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  function fmt(n) { return Math.floor(n).toLocaleString("en-US"); }
+
+  function log(msg, cls) {
+    var div = document.createElement("div");
+    if (cls) div.className = cls;
+    div.textContent = msg;
+    els.log.insertBefore(div, els.log.firstChild);
+    while (els.log.children.length > 50) els.log.removeChild(els.log.lastChild);
+  }
+  function setStatus(text, cls) { els.status.textContent = text; els.status.className = "status" + (cls ? " " + cls : ""); }
+
+  function sanitizeHost(raw) {
+    var input = (raw || "").trim();
+    if (!input) return "";
+    try { if (input.indexOf("://") !== -1) { var u = new URL(input); if (u.hostname) return u.hostname; } } catch (e) {}
+    input = input.replace(/^https?:\/\//i, "");
+    var s = input.indexOf("/"); if (s !== -1) input = input.substring(0, s);
+    var c = input.indexOf(":"); if (c !== -1) input = input.substring(0, c);
+    return input.trim();
+  }
+  function fakeTargetReason(host) {
+    var h = host.toLowerCase();
+    if (!h) return "empty target";
+    if (h === "localhost" || h === "::1" || /\.(local|test|example|invalid|localhost)$/.test(h)) return "Local/loopback target blocked";
+    var m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (m) {
+      var a = +m[1], b = +m[2], c = +m[3];
+      if (a === 0 || a === 127 || a >= 224) return "Reserved IP blocked (" + h + ")";
+      if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) return "Private/local IP blocked (" + h + ")";
+      if ((a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || (a === 198 && (b === 18 || b === 19))) return "Non-live/TEST-NET IP blocked (" + h + ")";
+      return null;
+    }
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h)) return "NXDOMAIN / fake domain (DNS resolution failed)";
+    return null;
+  }
+
+  function dynamicLimit() {
+    var now = Date.now();
+    while (recentClicks.length && now - recentClicks[0] > 5000) recentClicks.shift();
+    var cps = Math.max(1.0, recentClicks.length / 5.0);
+    return Math.ceil(cps * 30.0);
+  }
+
+  function rollRtt() {
+    // Faraday-cage signal model: heavy-tailed RTT; a reply lands only if RTT beats the timeout.
+    return 20 + Math.pow(Math.random(), 1.6) * 9000;
+  }
+  function resolveReply(host, rtt, kind) {
+    var wasLocked = S.locked;
+    S.drops = 0; S.locked = false; S.totalReplies++;
+    if (wasLocked) log("ANTI-CHEAT CLEARED! Connection alive.", "sys");
+    setStatus("Status: Reply from " + host + " (" + Math.round(rtt) + "ms" + (kind ? ", " + kind : "") + ") - NO LOOT", "good");
+    log("Reply from " + host + " (" + Math.round(rtt) + "ms) -> Anti-cheat reset.", "reply");
+    beep(880, 70);
+    render(); save();
+  }
+  function resolveDrop(host, timeout) {
+    S.drops++;
+    if (S.drops > S.bestStreak) S.bestStreak = S.drops;
+    var limit = dynamicLimit();
+    if (S.drops > limit) {
+      S.locked = true;
+      setStatus("Status: ANTI-CHEAT LOCKED! Need 1 reply!", "bad");
+      log("DROP #" + S.drops + " -> BLOCKED BY ANTI-CHEAT (Disconnected?)", "block");
+      beep(160, 120);
+    } else {
+      S.currency++; S.totalTimeouts++;
+      setStatus("Status: REQUEST TIMED OUT (+1 Packet Loss!)", "warn");
+      log("TIMEOUT [" + host + "] (" + timeout + "ms) -> +1 Packet Loss! (Streak: " + S.drops + "/" + limit + ")", "loot");
+      beep(520, 50); buzz(12);
+    }
+    render(); save();
+  }
+  function resolvePing(host, timeout, rtt) {
+    inFlight--; renderInflight();
+    if (rtt <= timeout) resolveReply(host, rtt, "");
+    else resolveDrop(host, timeout);
+  }
+  function dohQuery(host) {
+    var m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (m) return { name: m[4] + "." + m[3] + "." + m[2] + "." + m[1] + ".in-addr.arpa", type: "PTR" };
+    return { name: host, type: "A" };
+  }
+  function realPing(host, timeout) {
+    var q = dohQuery(host);
+    var url = "https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(q.name) + "&type=" + q.type;
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout) : null;
+    var start = performance.now();
+    fetch(url, { headers: { "Accept": "application/dns-json" }, cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (timer) clearTimeout(timer);
+        inFlight--; renderInflight();
+        var elapsed = performance.now() - start;
+        if (data && data.Status === 3) {
+          setStatus("Status: FAKE/DEAD TARGET BLOCKED! (" + host + ")", "bad");
+          log("ANTI-CHEAT: Blocked [" + host + "] -> NXDOMAIN / fake domain (real DNS check)", "block");
+          render(); save();
+          return;
+        }
+        if (data && data.Status === 0 && elapsed <= timeout) { resolveReply(host, elapsed, "real DNS"); return; }
+        resolveDrop(host, timeout);
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        inFlight--; renderInflight();
+        resolveDrop(host, timeout);
+      });
+  }
+
+  function handlePing(isWorker) {
+    var now = Date.now();
+    tokens = Math.min(S.maxPps, tokens + ((now - lastRefill) / 1000) * S.maxPps);
+    lastRefill = now;
+    if (tokens < 1.0) {
+      if (!isWorker) setStatus("Status: RATE LIMITED! Upgrade ISP Cap!", "bad");
+      return false;
+    }
+    tokens -= 1.0;
+    recentClicks.push(now);
+    while (recentClicks.length && now - recentClicks[0] > 5000) recentClicks.shift();
+    S.totalPings++;
+    var host = S.target, timeout = S.timeoutMs;
+    var fake = fakeTargetReason(host);
+    if (fake) {
+      setStatus("Status: FAKE/DEAD TARGET BLOCKED! (" + host + ")", "bad");
+      log("ANTI-CHEAT: Blocked [" + host + "] -> " + fake, "block");
+      render(); save();
+      return true;
+    }
+    inFlight++; renderInflight();
+    if (S.mode === "real") { realPing(host, timeout); }
+    else {
+      var rtt = rollRtt();
+      var delay = rtt <= timeout ? Math.min(rtt, 1000) : Math.min(timeout, 1200);
+      setTimeout(function () { resolvePing(host, timeout, rtt); }, delay);
+    }
+    render();
+    return true;
+  }
+
+  function renderInflight() {
+    els.inflight.textContent = inFlight > 0 ? ("⏳ " + inFlight + " ping" + (inFlight > 1 ? "s" : "") + " in flight…") : "";
+  }
+
+  function render() {
+    els.currency.textContent = fmt(S.currency);
+    var limit = dynamicLimit();
+    els.acLabel.textContent = "Anti-Cheat Buffer (30s × CPS): " + S.drops + " / " + limit + " consecutive drops" + (S.locked ? " — LOCKED" : "");
+    var pct = Math.min(100, (S.drops / Math.max(1, limit)) * 100);
+    els.acBar.style.width = pct + "%";
+    els.acBar.className = S.drops > limit ? "danger" : (S.drops > limit * 0.7 ? "warn" : "");
+    els.pingBtn.childNodes[0].textContent = "SEND PING (" + S.target + ")";
+    els.stPings.textContent = fmt(S.totalPings);
+    els.stTimeouts.textContent = fmt(S.totalTimeouts);
+    els.stReplies.textContent = fmt(S.totalReplies);
+    var wcps = S.workers * WORKER_BASE_CPS * S.workerMult;
+    els.stWorkers.textContent = wcps.toFixed(2);
+    var nextTimeout = Math.max(100, Math.floor(S.timeoutMs * 0.90));
+    els.upTimeout.innerHTML = "<b>Faster Timeout</b>" + S.timeoutMs + "ms → " + nextTimeout + "ms<br><span class='cost'>Cost: " + fmt(S.timeoutCost) + "</span>";
+    els.upTimeout.disabled = !(S.currency >= S.timeoutCost && S.timeoutMs > 100);
+    els.upRate.innerHTML = "<b>Bribe ISP Rate Limit</b>" + S.maxPps.toFixed(1) + "/s → " + (S.maxPps + 0.5).toFixed(1) + "/s<br><span class='cost'>Cost: " + fmt(S.rateCost) + "</span>";
+    els.upRate.disabled = S.currency < S.rateCost;
+    els.upWorker.innerHTML = "<b>Add Tired Worker</b>Owned: " + S.workers + " · Total: " + wcps.toFixed(2) + "/s<br><span class='cost'>Cost: " + fmt(S.workerCost) + "</span>";
+    els.upWorker.disabled = S.currency < S.workerCost;
+    els.upWorkerSpeed.innerHTML = "<b>Upgrade Worker Speed</b>" + S.workerMult.toFixed(2) + "x → " + (S.workerMult * 1.15).toFixed(2) + "x<br><span class='cost'>Cost: " + fmt(S.workerSpeedCost) + "</span>";
+    els.upWorkerSpeed.disabled = !(S.currency >= S.workerSpeedCost && S.workers > 0);
+    els.easyBtn.disabled = S.easy;
+    els.easyBtn.textContent = S.easy ? "Easy Mode ON (500ms Start Timeout)" : "Switch to Easy Mode (500ms Start Timeout)";
+    els.muteBtn.textContent = S.muted ? "🔇 Sound off" : "🔊 Sound on";
+    els.modeSim.className = S.mode === "sim" ? "active" : "";
+    els.modeReal.className = S.mode === "real" ? "active" : "";
+    els.modeNote.textContent = S.mode === "real"
+      ? "Real mode: every ping is a real DNS-over-HTTPS query timed against your actual connection — your real Wi-Fi decides reply vs timeout. Queries go to Cloudflare's resolver, not the target site."
+      : "Simulated mode: offline dice-roll pings (Faraday-cage model). Switch to Real for pings timed on your actual connection.";
+    if (document.activeElement !== els.targetInput) els.targetInput.value = S.target;
+  }
+
+  els.pingBtn.addEventListener("click", function () { handlePing(false); });
+  els.modeSim.addEventListener("click", function () { S.mode = "sim"; log("Mode: Simulated pings (offline dice rolls).", "sys"); render(); save(); });
+  els.modeReal.addEventListener("click", function () { S.mode = "real"; log("Mode: REAL pings via DNS-over-HTTPS. Your actual connection decides.", "sys"); render(); save(); });
+  $("setTargetBtn").addEventListener("click", function () {
+    var cleaned = sanitizeHost(els.targetInput.value);
+    if (!cleaned) { setStatus("Status: Invalid website or IP!", "bad"); return; }
+    S.target = cleaned;
+    log("Target changed to: " + S.target + " (simulated Faraday-cage signal)", "dim");
+    render(); save();
+  });
+  els.upTimeout.addEventListener("click", function () {
+    if (S.currency >= S.timeoutCost && S.timeoutMs > 100) {
+      S.currency -= S.timeoutCost;
+      S.timeoutMs = Math.max(100, Math.floor(S.timeoutMs * 0.90));
+      S.timeoutCost = Math.ceil(S.timeoutCost * 1.6);
+      log("Upgraded Timeout! New threshold: " + S.timeoutMs + "ms", "sys");
+      render(); save();
+    }
+  });
+  els.upRate.addEventListener("click", function () {
+    if (S.currency >= S.rateCost) {
+      S.currency -= S.rateCost;
+      S.maxPps += 0.5;
+      S.rateCost = Math.ceil(S.rateCost * 1.7);
+      log("Bribed ISP! New rate limit: " + S.maxPps.toFixed(1) + " pings/sec", "sys");
+      render(); save();
+    }
+  });
+  els.upWorker.addEventListener("click", function () {
+    if (S.currency >= S.workerCost) {
+      S.currency -= S.workerCost;
+      S.workers++;
+      S.workerCost = Math.ceil(S.workerCost * 1.5);
+      log("Hired Tired Worker #" + S.workers + " (yawning loudly...)", "sys");
+      render(); save();
+    }
+  });
+  els.upWorkerSpeed.addEventListener("click", function () {
+    if (S.currency >= S.workerSpeedCost && S.workers > 0) {
+      S.currency -= S.workerSpeedCost;
+      S.workerMult *= 1.15;
+      S.workerSpeedCost = Math.ceil(S.workerSpeedCost * 1.65);
+      log("Upgraded Worker Speed! Multiplier: " + S.workerMult.toFixed(2) + "x", "sys");
+      render(); save();
+    }
+  });
+  els.easyBtn.addEventListener("click", function () {
+    if (S.easy) return;
+    S.timeoutMs = 500; S.easy = true;
+    log("Easy Mode enabled! Timeout dropped to 500ms.", "sys");
+    render(); save();
+  });
+  els.muteBtn.addEventListener("click", function () { S.muted = !S.muted; render(); save(); });
+  els.resetBtn.addEventListener("click", function () {
+    if (confirm("Reset your Packet Loss save?")) {
+      S = Object.assign({}, DEFAULTS); tokens = S.maxPps; recentClicks = []; workerAcc = 0;
+      els.log.innerHTML = "";
+      setStatus("Status: Ready to farm bad Wi-Fi");
+      log("Save reset. Fresh Faraday cage installed.", "sys");
+      render(); save();
+    }
+  });
+
+  setInterval(function () {
+    if (S.workers > 0) {
+      workerAcc += S.workers * WORKER_BASE_CPS * S.workerMult * 0.1;
+      while (workerAcc >= 1.0) { workerAcc -= 1.0; handlePing(true); }
+    }
+    render();
+  }, 100);
+
+  render();
+  log("Pocket Edition loaded. Target: " + S.target + " — mode: " + (S.mode === "real" ? "REAL DNS pings" : "simulated") + ". Tap SEND PING to farm timeouts.", "dim");
+  if (S.currency > 0) log("Save restored: " + fmt(S.currency) + " packet loss, best streak " + S.bestStreak + ".", "sys");
+})();
+</script>
+</body>
+</html>
